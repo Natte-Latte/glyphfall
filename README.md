@@ -28,7 +28,11 @@ The world was written into being one glyph at a time. Now something called **the
  Stairs lead down. Press > to descend.
 ```
 
-## How to run it
+## Play in your browser
+
+`index.html` is a browser version of the same game, with on-screen arrow buttons for phones and tablets and keyboard controls on a computer. Open it in any browser, no install needed. If the repo is public, GitHub Pages can serve it: in the repo's Settings, open Pages and pick the `main` branch.
+
+## How to run it in a terminal
 
 You need Python 3.8 or newer. Nothing else to install.
 

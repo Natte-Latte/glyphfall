@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Glyphfall</title>
+<meta name="claude:search" content="Glyphfall is a text-based roguelike RPG you play in the browser, where the whole world is drawn with letters, numbers and ASCII symbols. You move the @ through five dungeon floors with on-screen arrow buttons or the keyboard, fight letter monsters, collect digit gold and items, and defeat the boss Q. It looks like a glowing character grid inside a dark ink-blue game housing, similar to classic terminal dungeon crawlers.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#16142b;--case:#221f3f;--well:#0c0b18;--line:#3a3663;--ink:#ece9ff;--mute:#9e98c9;--acc:#ff6b5a;--gold:#ffd166;--herb:#5ee08a;--eq:#5cd6ff;--ex:#9b8cff;--boss:#ff4fd8}
+*{box-sizing:border-box;min-width:0}
+html,body{touch-action:manipulation}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Space Grotesk",system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+.wrap{max-width:920px;margin:0 auto;padding:16px 14px 28px}
+header{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+h1{font-size:clamp(32px,7vw,48px);line-height:1.05;margin:0;letter-spacing:-.02em}
+h1 b{color:var(--acc)}
+header p{margin:0;color:var(--mute);font-size:15px}
+.case{background:var(--case);border:1px solid var(--line);border-radius:22px;padding:12px;box-shadow:0 20px 60px #0008}
+.stats{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;font-size:14px;padding:2px 4px 10px;color:var(--mute)}
+.stats strong{color:var(--ink);font-weight:700}
+.hp{display:flex;align-items:center;gap:8px;flex:1 1 200px}
+.bar{flex:1;height:10px;background:var(--well);border-radius:6px;overflow:hidden;border:1px solid var(--line)}
+.bar i{display:block;height:100%;background:var(--herb);transition:width .2s}
+.bar.low i{background:var(--acc)}
+.screen{position:relative;background:var(--well);border-radius:14px;padding:10px;overflow:hidden;border:1px solid #000}
+#map{margin:0;font:400 15px/1.18 "IBM Plex Mono",ui-monospace,monospace;white-space:pre;color:#5d5884;user-select:none;-webkit-user-select:none}
+#map .wl{color:#8c87b8}#map .fl{color:#3f3b66}#map .rm{color:#2c294a}
+#map .pl{color:#fff;font-weight:600;text-shadow:0 0 6px #fff9}
+#map .mo{color:var(--acc);font-weight:600}#map .bo{color:var(--boss);font-weight:600;text-shadow:0 0 8px var(--boss)}
+#map .gd{color:var(--gold);font-weight:600}#map .hb{color:var(--herb);font-weight:600}
+#map .eq{color:var(--eq);font-weight:600}#map .ex{color:var(--ex);font-weight:600}
+#map .st{color:var(--gold);font-weight:600;text-shadow:0 0 6px var(--gold)}
+.log{min-height:4.6em;padding:10px 6px 4px;font-size:14px;line-height:1.5;color:var(--mute)}
+.log div:last-child{color:var(--ink)}
+.controls{display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding-top:6px}
+.pad{display:grid;grid-template-columns:repeat(3,58px);grid-template-rows:repeat(3,58px);gap:6px}
+button{font:600 15px "Space Grotesk",system-ui,sans-serif;color:var(--ink);background:#302c58;border:1px solid var(--line);border-radius:14px;min-height:44px;padding:0 14px;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+button:active,button.down{background:#46407c}
+button:focus-visible{outline:3px solid var(--eq);outline-offset:2px}
+.pad button{padding:0;font-size:22px}
+.pad .mid{font-size:14px;color:var(--mute)}
+.acts{display:grid;grid-template-columns:1fr 1fr;gap:8px;flex:1 1 220px;max-width:360px}
+.acts button{min-height:54px}
+#bDesc.ready{background:var(--gold);color:#221a00;border-color:var(--gold)}
+#bEat span{color:var(--herb)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:14px;color:var(--mute);font-size:14px}
+.legend code{font:600 15px "IBM Plex Mono",monospace}
+.ov{position:absolute;inset:0;background:#0c0b18ee;display:flex;align-items:center;justify-content:center;padding:16px;text-align:center}
+.ov[hidden]{display:none}
+.ov .box{max-width:460px;font-size:15px;max-height:100%;overflow:auto}
+.ov h2{font-size:30px;line-height:1.1;margin:0 0 8px}
+.ov p{margin:0 0 12px;color:var(--mute)}
+.ov .row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:12px}
+.ov .go{background:var(--acc);border-color:var(--acc);color:#2a0702}
+.help{text-align:left;color:var(--ink)}
+.help p{color:var(--mute);margin:0 0 6px}
+.help code{font:600 14px "IBM Plex Mono",monospace;color:var(--gold)}
+.sample{font-size:12px;color:#6d6898;margin-top:10px}
+@media(max-width:600px){.wrap{padding:8px 8px 20px}header{margin-bottom:8px}header p{display:none}h1{font-size:30px}.case{padding:8px;border-radius:18px}.stats{font-size:13px;gap:2px 10px;padding-bottom:6px}.screen{padding:6px}#map{line-height:1.12}.log{min-height:3.3em;font-size:13px;padding-top:6px}.log div:first-child:not(:last-child):not(:nth-last-child(2)){display:none}.controls{flex-wrap:nowrap;gap:10px}.pad{grid-template-columns:repeat(3,54px);grid-template-rows:repeat(3,54px)}.acts{flex:1 1 0;grid-template-columns:1fr}.acts button{min-height:40px;padding:0 8px;font-size:14px}}
+@media(prefers-reduced-motion:reduce){.bar i{transition:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Glyph<b>fall</b></h1>
+    <p>A world written in letters and numbers. Go down five floors and silence the Quiet.</p>
+  </header>
+  <div class="case">
+    <div class="stats" id="stats"></div>
+    <div class="screen" id="screen">
+      <pre id="map" aria-label="Game map"></pre>
+      <div class="ov" id="ov"><div class="box" id="ovbox"></div></div>
+    </div>
+    <div class="log" id="log" aria-live="polite"></div>
+    <div class="controls">
+      <div class="pad" id="pad">
+        <button data-c="NW" aria-label="Move up left">&#8598;</button>
+        <button data-c="N" aria-label="Move up">&#8593;</button>
+        <button data-c="NE" aria-label="Move up right">&#8599;</button>
+        <button data-c="W" aria-label="Move left">&#8592;</button>
+        <button data-c="WAIT" class="mid" aria-label="Wait a turn">wait</button>
+        <button data-c="E" aria-label="Move right">&#8594;</button>
+        <button data-c="SW" aria-label="Move down left">&#8601;</button>
+        <button data-c="S" aria-label="Move down">&#8595;</button>
+        <button data-c="SE" aria-label="Move down right">&#8600;</button>
+      </div>
+      <div class="acts">
+        <button data-c="USE" id="bEat">Eat herb <span id="herbs"></span></button>
+        <button data-c="DESCEND" id="bDesc">Go down &gt;</button>
+        <button id="bHelp">How to play</button>
+        <button id="bNew">New world</button>
+      </div>
+    </div>
+  </div>
+  <div class="legend">
+    <span><code>@</code> you</span><span><code>r s c e k t x</code> monsters</span><span><code>Q</code> the boss</span>
+    <span><code>1-9</code> gold</span><span><code>H</code> herb</span><span><code>W</code> +2 attack</span>
+    <span><code>A</code> +1 defense</span><span><code>E</code> +5 max HP</span><span><code>&gt;</code> stairs</span>
+  </div>
+</div>
+
+<script>
+// Game engine: the same world and rules as glyphfall.py. Pure logic, no page access.
+const Engine = (() => {
+  const W = 60, H = 18, FINAL = 5, R = 7, REGEN = 8;
+  const MON = {
+    r: ["rustmite", 4, 2, 0, 2, 1, 2], s: ["sludgeling", 7, 2, 1, 3, 1, 3],
+    c: ["bramblecat", 9, 3, 1, 5, 2, 3], e: ["echo wisp", 10, 5, 0, 6, 2, 4],
+    k: ["knotwyrm", 18, 7, 3, 10, 3, 5], t: ["tombscribe", 24, 8, 4, 14, 4, 5],
+    x: ["hexling", 28, 10, 4, 18, 5, 5],
+  };
+  const BOSS = ["the Quiet", 120, 14, 6, 60];
+  const DIRS = { N: [0, -1], S: [0, 1], W: [-1, 0], E: [1, 0], NW: [-1, -1], NE: [1, -1], SW: [-1, 1], SE: [1, 1] };
+  const DV = Object.values(DIRS);
+
+  function rnd(G) {
+    let t = (G.rs = (G.rs + 0x6D2B79F5) | 0);
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  }
+  const ri = (G, a, b) => a + Math.floor(rnd(G) * (b - a + 1));
+  const pick = (G, a) => a[Math.floor(rnd(G) * a.length)];
+  const key = (x, y) => x + "," + y;
+  const msg = (G, t) => { G.msgs.push(t); if (G.msgs.length > 50) G.msgs.shift(); };
+  const monAt = (G, x, y) => G.mon.find(m => m.x === x && m.y === y) || null;
+  const walk = (G, x, y) => x >= 0 && x < W && y >= 0 && y < H && G.t[y][x] !== "#";
+  const center = r => [r[0] + (r[2] >> 1), r[1] + (r[3] >> 1)];
+
+  function spawn(G, g, x, y) {
+    const [n, hp, atk, df, xp] = MON[g];
+    const m = { g, n, hp, max: hp, atk, df, xp, x, y };
+    G.mon.push(m);
+    return m;
+  }
+
+  function freeCell(G, rooms) {
+    for (let i = 0; i < 100; i++) {
+      const [x, y, w, h] = pick(G, rooms);
+      const px = x + Math.floor(rnd(G) * w), py = y + Math.floor(rnd(G) * h);
+      if (G.t[py][px] === "." && !(key(px, py) in G.items) && !(px === G.p.x && py === G.p.y) && !monAt(G, px, py)) return [px, py];
+    }
+    return null;
+  }
+
+  function newFloor(G) {
+    G.t = Array.from({ length: H }, () => Array(W).fill("#"));
+    G.mon = []; G.items = {}; G.seen = Array(W * H).fill(0); G.stairs = null;
+    const rooms = [];
+    const hline = (x1, x2, y) => { for (let x = Math.min(x1, x2); x <= Math.max(x1, x2); x++) G.t[y][x] = "."; };
+    const vline = (y1, y2, x) => { for (let y = Math.min(y1, y2); y <= Math.max(y1, y2); y++) G.t[y][x] = "."; };
+    for (let i = 0; i < 400 && rooms.length < 9; i++) {
+      const w = ri(G, 5, 12), h = ri(G, 3, 6), x = ri(G, 1, W - w - 2), y = ri(G, 1, H - h - 2);
+      if (rooms.some(([ox, oy, ow, oh]) => x - 1 <= ox + ow && ox - 1 <= x + w && y - 1 <= oy + oh && oy - 1 <= y + h)) continue;
+      for (let yy = y; yy < y + h; yy++) for (let xx = x; xx < x + w; xx++) G.t[yy][xx] = ".";
+      if (rooms.length) {
+        const [x1, y1] = center(rooms[rooms.length - 1]), [x2, y2] = center([x, y, w, h]);
+        if (rnd(G) < 0.5) { hline(x1, x2, y1); vline(y1, y2, x2); } else { vline(y1, y2, x1); hline(x1, x2, y2); }
+      }
+      rooms.push([x, y, w, h]);
+    }
+    [G.p.x, G.p.y] = center(rooms[0]);
+    const [lx, ly] = center(rooms[rooms.length - 1]);
+    if (G.depth < FINAL) { G.stairs = [lx, ly]; G.t[ly][lx] = ">"; }
+    else { const [n, hp, atk, df, xp] = BOSS; G.mon.push({ g: "Q", n, hp, max: hp, atk, df, xp, x: lx, y: ly }); }
+    const kinds = Object.keys(MON).filter(g => MON[g][5] <= G.depth && G.depth <= MON[g][6]);
+    for (let i = 0; i < 5 + G.depth * 2; i++) { const c = freeCell(G, rooms.slice(1)); if (c) spawn(G, pick(G, kinds), c[0], c[1]); }
+    const loot = Array(ri(G, 1, 3)).fill("H");
+    for (let i = ri(G, 4, 7); i > 0; i--) loot.push(String(ri(G, 1, 9)));
+    if (rnd(G) < 0.7 || G.depth === 2 || G.depth === 4) loot.push("W");
+    if (rnd(G) < 0.6 || G.depth === 3) loot.push("A");
+    if (G.depth >= 3 && rnd(G) < 0.5) loot.push("E");
+    for (const it of loot) { const c = freeCell(G, rooms); if (c) G.items[key(c[0], c[1])] = it; }
+  }
+
+  function lineClear(G, x0, y0, x1, y1) {
+    const dx = Math.abs(x1 - x0), dy = -Math.abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
+    let err = dx + dy, x = x0, y = y0;
+    while (x !== x1 || y !== y1) {
+      if ((x !== x0 || y !== y0) && G.t[y][x] === "#") return false;
+      const e2 = 2 * err;
+      if (e2 >= dy) { err += dy; x += sx; }
+      if (e2 <= dx) { err += dx; y += sy; }
+    }
+    return true;
+  }
+
+  function fov(G) {
+    const vis = new Set(), { x: px, y: py } = G.p;
+    for (let y = Math.max(0, py - R); y < Math.min(H, py + R + 1); y++)
+      for (let x = Math.max(0, px - R); x < Math.min(W, px + R + 1); x++)
+        if ((x - px) ** 2 + (y - py) ** 2 <= R * R + R && lineClear(G, px, py, x, y)) { vis.add(key(x, y)); G.seen[y * W + x] = 1; }
+    G.vis = vis;
+    return vis;
+  }
+
+  function gainXp(G, n) {
+    const p = G.p;
+    p.xp += n;
+    while (p.xp >= p.next) {
+      p.xp -= p.next; p.lv++; p.next = 10 + (p.lv - 1) * 14;
+      p.max += 5; p.atk++; if (p.lv % 2 === 0) p.df++;
+      p.hp = Math.min(p.max, p.hp + Math.floor(p.max / 3));
+      msg(G, `Level up! You are now level ${p.lv}.`);
+    }
+  }
+
+  function kill(G, m) {
+    G.mon.splice(G.mon.indexOf(m), 1);
+    G.p.kills++;
+    if (m.g === "Q") { msg(G, "The Quiet unravels into blank space. The world keeps its words."); G.state = "won"; return; }
+    msg(G, `The ${m.n} dissolves into loose letters. +${m.xp} XP.`);
+    const at = !G.stairs || G.stairs[0] !== m.x || G.stairs[1] !== m.y;
+    if (rnd(G) < 0.35 && !(key(m.x, m.y) in G.items) && at) G.items[key(m.x, m.y)] = String(ri(G, 1, 9));
+    gainXp(G, m.xp);
+  }
+
+  function attack(G, a, d) {
+    const pa = a === G.p;
+    if (rnd(G) < 0.1) { msg(G, pa ? `You miss the ${d.n}.` : `The ${a.n} misses you.`); return; }
+    const dmg = Math.max(1, a.atk + ri(G, -1, 2) - d.df);
+    d.hp -= dmg;
+    msg(G, pa ? `You hit the ${d.n} (${d.g}) for ${dmg}.` : `The ${a.n} (${a.g}) hits you for ${dmg}.`);
+    if (d.hp <= 0) {
+      if (pa) kill(G, d);
+      else {
+        d.hp = 0; G.state = "dead";
+        const who = a.g === "Q" ? a.n : (/^[aeiou]/.test(a.n) ? "an " : "a ") + a.n;
+        G.cause = `erased by ${who} on floor ${G.depth}`;
+        msg(G, "Your glyph fades from the page...");
+      }
+    }
+  }
+
+  function pickUp(G) {
+    const p = G.p, k = key(p.x, p.y), it = G.items[k];
+    if (it === undefined) return;
+    delete G.items[k];
+    if (/\d/.test(it)) { const n = +it * G.depth; p.gold += n; msg(G, `You gather the ${it} into your purse: +${n} gold.`); }
+    else if (it === "H") { p.herbs++; msg(G, "You pick up a healing herb (H)."); }
+    else if (it === "W") { p.atk += 2; msg(G, `A whetstone blade (W)! Attack is now ${p.atk}.`); }
+    else if (it === "A") { p.df++; msg(G, `Ward-plate (A) clicks into place. Defense is now ${p.df}.`); }
+    else if (it === "E") { p.max += 5; p.hp = p.max; msg(G, `You drink the elixir of ink (E). Max HP ${p.max}, fully healed.`); }
+  }
+
+  function onStairs(G) { return !!G.stairs && G.p.x === G.stairs[0] && G.p.y === G.stairs[1]; }
+
+  function tryMove(G, dx, dy) {
+    const p = G.p, nx = p.x + dx, ny = p.y + dy, m = monAt(G, nx, ny);
+    if (m) { attack(G, p, m); return true; }
+    if (!walk(G, nx, ny)) { msg(G, "A wall of #s blocks the way."); return false; }
+    p.x = nx; p.y = ny;
+    pickUp(G);
+    if (onStairs(G)) msg(G, "Stairs lead down. Tap Go down to descend.");
+    return true;
+  }
+
+  function useHerb(G) {
+    const p = G.p;
+    if (p.herbs <= 0) { msg(G, "You have no herbs."); return false; }
+    if (p.hp >= p.max) { msg(G, "You are already at full health."); return false; }
+    p.herbs--;
+    const h = Math.min(p.max - p.hp, 10 + p.lv * 2);
+    p.hp += h;
+    msg(G, `You eat a herb and recover ${h} HP.`);
+    return true;
+  }
+
+  function stepToward(G, m, tx, ty) {
+    let best = null, bd = Math.max(Math.abs(m.x - tx), Math.abs(m.y - ty));
+    for (const [dx, dy] of DV) {
+      const nx = m.x + dx, ny = m.y + dy;
+      const d = Math.max(Math.abs(nx - tx), Math.abs(ny - ty)) + 0.01 * (Math.abs(nx - tx) + Math.abs(ny - ty));
+      if (d < bd && walk(G, nx, ny) && !monAt(G, nx, ny) && !(nx === tx && ny === ty)) { best = [nx, ny]; bd = d; }
+    }
+    if (best) [m.x, m.y] = best;
+  }
+
+  function monstersAct(G) {
+    const p = G.p;
+    for (const m of G.mon.slice()) {
+      if (G.state !== "playing") return;
+      const dist = Math.max(Math.abs(m.x - p.x), Math.abs(m.y - p.y));
+      if (dist === 1) { attack(G, m, p); continue; }
+      if (dist <= 8 && G.vis.has(key(m.x, m.y))) stepToward(G, m, p.x, p.y);
+      else if (rnd(G) < 0.3) {
+        const [dx, dy] = pick(G, DV), nx = m.x + dx, ny = m.y + dy;
+        if (walk(G, nx, ny) && !monAt(G, nx, ny) && !(nx === p.x && ny === p.y)) { m.x = nx; m.y = ny; }
+      }
+    }
+    const boss = G.mon.find(m => m.g === "Q");
+    if (boss && !G.summoned && boss.hp <= Math.floor(boss.max / 2)) {
+      G.summoned = true;
+      msg(G, "The Quiet shrieks without sound. Two knotwyrms (k) uncoil from the margins!");
+      const ds = DV.slice();
+      for (let i = ds.length - 1; i > 0; i--) { const j = Math.floor(rnd(G) * (i + 1)); [ds[i], ds[j]] = [ds[j], ds[i]]; }
+      let n = 0;
+      for (const [dx, dy] of ds) {
+        const x = boss.x + dx, y = boss.y + dy;
+        if (n < 2 && walk(G, x, y) && !monAt(G, x, y) && !(x === p.x && y === p.y)) { spawn(G, "k", x, y); n++; }
+      }
+    }
+  }
+
+  function step(G, cmd) {
+    if (G.state !== "playing") return;
+    if (!G.vis) fov(G);
+    let acted = false;
+    if (DIRS[cmd]) acted = tryMove(G, ...DIRS[cmd]);
+    else if (cmd === "WAIT") acted = true;
+    else if (cmd === "USE") acted = useHerb(G);
+    else if (cmd === "DESCEND") {
+      if (!onStairs(G)) msg(G, "There are no stairs here.");
+      else {
+        G.depth++; newFloor(G);
+        msg(G, G.depth === FINAL ? "Floor 5. The air is silent. Somewhere below the text, the Quiet waits (Q)."
+          : `You descend to floor ${G.depth}. The glyphs grow stranger.`);
+      }
+      fov(G);
+      return;
+    }
+    if (acted && G.state === "playing") {
+      G.turn++;
+      monstersAct(G);
+      if (G.turn % REGEN === 0 && G.p.hp < G.p.max && G.state === "playing") G.p.hp++;
+    }
+    fov(G);
+  }
+
+  function newGame(seed) {
+    const G = { seed, rs: seed | 0, depth: 1, turn: 0, state: "playing", cause: "", msgs: [], summoned: false,
+      p: { hp: 22, max: 22, atk: 3, df: 0, lv: 1, xp: 0, next: 10, gold: 0, herbs: 1, kills: 0, x: 0, y: 0 } };
+    newFloor(G);
+    msg(G, "You wake in the Underscript. Everything here is written in glyphs.");
+    msg(G, "Find the > on each floor and go down.");
+    fov(G);
+    return G;
+  }
+
+  const score = G => G.p.gold + G.p.kills * 10 + G.depth * 100 + (G.state === "won" ? 1000 : 0);
+
+  return { W, H, FINAL, DIRS, newGame, step, fov, walk, monAt, onStairs, score, key };
+})();
+</script>
+
+<script>
+{
+  const E = Engine, $ = id => document.getElementById(id);
+  const map = $("map"), screen = $("screen"), ov = $("ov"), ovbox = $("ovbox");
+  let G = null, view = "title", charW = 0.6, cols = E.W, fs = 15;
+
+  const KEYS = {
+    w: "N", k: "N", ArrowUp: "N", 8: "N", s: "S", j: "S", ArrowDown: "S", 2: "S",
+    a: "W", h: "W", ArrowLeft: "W", 4: "W", d: "E", l: "E", ArrowRight: "E", 6: "E",
+    y: "NW", 7: "NW", u: "NE", 9: "NE", b: "SW", 1: "SW", n: "SE", 3: "SE",
+    ".": "WAIT", z: "WAIT", 5: "WAIT", " ": "WAIT", ">": "DESCEND", x: "DESCEND", e: "USE",
+  };
+
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+  function measure() {
+    const probe = document.createElement("span");
+    probe.style.cssText = "position:absolute;visibility:hidden;white-space:pre;font:400 100px 'IBM Plex Mono',ui-monospace,monospace";
+    probe.textContent = "0123456789";
+    document.body.appendChild(probe);
+    charW = probe.getBoundingClientRect().width / 1000 || 0.6;
+    probe.remove();
+  }
+
+  function fit() {
+    const avail = screen.clientWidth - parseFloat(getComputedStyle(screen).paddingLeft) * 2;
+    cols = Math.min(E.W, Math.max(20, Math.floor(avail / (15 * charW))));
+    fs = Math.min(22, avail / (cols * charW));
+    map.style.fontSize = fs.toFixed(2) + "px";
+    draw();
+  }
+
+  function cell(x, y) {
+    const p = G.p, k = E.key(x, y);
+    if (x === p.x && y === p.y) return '<span class="pl">@</span>';
+    if (G.vis.has(k)) {
+      const m = E.monAt(G, x, y);
+      if (m) return `<span class="${m.g === "Q" ? "bo" : "mo"}">${m.g}</span>`;
+      const it = G.items[k];
+      if (it !== undefined) return `<span class="${/\d/.test(it) ? "gd" : it === "H" ? "hb" : it === "E" ? "ex" : "eq"}">${it}</span>`;
+      const t = G.t[y][x];
+      return t === "#" ? '<span class="wl">#</span>' : t === ">" ? '<span class="st">&gt;</span>' : '<span class="fl">.</span>';
+    }
+    if (G.seen[y * E.W + x]) return `<span class="rm">${G.t[y][x] === ">" ? "&gt;" : G.t[y][x]}</span>`;
+    return " ";
+  }
+
+  function draw() {
+    if (!G) return;
+    if (!G.vis) E.fov(G);
+    const p = G.p, ox = Math.max(0, Math.min(E.W - cols, p.x - (cols >> 1)));
+    let out = "";
+    for (let y = 0; y < E.H; y++) {
+      for (let x = ox; x < ox + cols; x++) out += cell(x, y);
+      out += "\n";
+    }
+    map.innerHTML = out;
+    const pct = Math.round(100 * p.hp / p.max);
+    $("stats").innerHTML =
+      `<span class="hp">HP <strong>${p.hp}/${p.max}</strong><span class="bar${pct < 35 ? " low" : ""}"><i style="width:${pct}%"></i></span></span>` +
+      `<span>Floor <strong>${G.depth}/${E.FINAL}</strong></span><span>Lv <strong>${p.lv}</strong></span>` +
+      `<span>XP <strong>${p.xp}/${p.next}</strong></span><span>Atk <strong>${p.atk}</strong></span>` +
+      `<span>Def <strong>${p.df}</strong></span><span>Gold <strong>${p.gold}</strong></span>`;
+    $("log").innerHTML = G.msgs.slice(-3).map(m => `<div>${esc(m)}</div>`).join("");
+    $("herbs").textContent = `(${p.herbs})`;
+    $("bDesc").classList.toggle("ready", E.onStairs(G));
+    if (G.state !== "playing" && view === "play") view = "end";
+    overlay();
+  }
+
+  const HELP = `<div class="help">
+    <h2>How to play</h2>
+    <p>Use the arrow pad to move, including diagonals. Walk into a monster to attack it. The middle button waits a turn.</p>
+    <p>Gold is the digits <code>1-9</code>: you get the number times the floor. <code>H</code> herbs heal you when you tap Eat herb. <code>W</code> adds attack, <code>A</code> adds defense, <code>E</code> adds max HP.</p>
+    <p>Find the <code>&gt;</code> stairs and tap Go down. On floor 5 the boss <code>Q</code> waits. It calls for help when it's badly hurt, so keep herbs for that fight.</p>
+    <p>You level up from experience and heal slowly over time. Your game is saved in this page while it stays open.</p>
+    <p>Keyboard: <code>WASD</code> or arrows, <code>y u b n</code> diagonals, <code>e</code> eat, <code>&gt;</code> go down, <code>.</code> wait.</p>
+  </div>`;
+
+  function overlay() {
+    let html = "";
+    if (view === "title") html = `<h2>The Quiet is erasing the world</h2>
+      <p>Everything here is written in glyphs. Go down five floors, grow stronger, and silence the Quiet before it silences everything.</p>
+      <div class="row"><button class="go" data-v="play">Begin</button><button data-v="help">How to play</button></div>`;
+    else if (view === "help") html = HELP + `<div class="row"><button class="go" data-v="play">Back to the game</button></div>`;
+    else if (view === "confirm") html = `<h2>Start a new world?</h2><p>Your current game will end.</p>
+      <div class="row"><button class="go" data-v="new">New world</button><button data-v="play">Keep playing</button></div>`;
+    else if (view === "end") {
+      const p = G.p, won = G.state === "won";
+      html = `<h2>${won ? "You silenced the Quiet" : "Your glyph has faded"}</h2>
+        <p>${won ? "The world keeps its words. You win!" : "You were " + esc(G.cause) + "."}</p>
+        <p>Level ${p.lv}, ${p.kills} monsters defeated, ${p.gold} gold, floor ${G.depth}.<br>Score <strong style="color:var(--ink)">${E.score(G)}</strong></p>
+        <div class="row"><button class="go" data-v="new">Play a new world</button></div>`;
+    }
+    ov.hidden = !html;
+    if (html && ovbox.dataset.v !== view) { ovbox.innerHTML = html; ovbox.dataset.v = view; ovbox.querySelector("button")?.focus({ preventScroll: true }); }
+    if (!html) ovbox.dataset.v = "";
+  }
+
+  function act(cmd) {
+    if (!G || view !== "play" || G.state !== "playing") return;
+    E.step(G, cmd);
+    draw();
+  }
+
+  function setView(v) {
+    if (v === "new") { G = E.newGame(Math.floor(Math.random() * 1e6)); v = "play"; }
+    view = v;
+    ovbox.dataset.v = "";
+    draw();
+  }
+
+  ovbox.addEventListener("click", e => { const b = e.target.closest("button"); if (b) setView(b.dataset.v); });
+  $("bHelp").addEventListener("click", () => { if (G.state === "playing") setView("help"); });
+  $("bNew").addEventListener("click", () => setView(G.state === "playing" ? "confirm" : "new"));
+
+  // Arrow pad and action buttons: act on press, repeat while held.
+  let hold = null;
+  const stop = () => { clearTimeout(hold); clearInterval(hold); hold = null; document.querySelectorAll("button.down").forEach(b => b.classList.remove("down")); };
+  document.querySelectorAll("[data-c]").forEach(b => {
+    b.addEventListener("pointerdown", e => {
+      e.preventDefault(); stop();
+      b.classList.add("down");
+      act(b.dataset.c);
+      if (b.parentElement.id === "pad") hold = setTimeout(() => { hold = setInterval(() => act(b.dataset.c), 140); }, 350);
+    });
+    b.addEventListener("click", e => { if (e.detail === 0) act(b.dataset.c); });
+    for (const t of ["pointerup", "pointerleave", "pointercancel"]) b.addEventListener(t, stop);
+  });
+
+  addEventListener("keydown", e => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (view !== "play") {
+      if (e.key === "Escape" && (view === "help" || view === "confirm")) setView("play");
+      return;
+    }
+    if (e.key === "?") { setView("help"); return; }
+    const c = KEYS[e.key] || KEYS[e.key.toLowerCase()];
+    if (c && !(e.target.closest && e.target.closest("button") && (e.key === " " || e.key === "Enter"))) { e.preventDefault(); act(c); }
+  });
+
+  window.claude?.hot?.snapshot(() => ({ G: G && { ...G, vis: undefined }, view }));
+
+  function start(d) {
+    if (d && d.G && d.G.t) { G = d.G; view = d.view === "title" ? "play" : (d.view || "play"); }
+    else { G = E.newGame(Math.floor(Math.random() * 1e6)); view = "title"; }
+    measure();
+    new ResizeObserver(fit).observe(screen);
+    fit();
+    document.fonts?.ready.then(() => { measure(); fit(); });
+  }
+  window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
+}
+</script>
+</body>
+</html>
